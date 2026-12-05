@@ -1,4 +1,5 @@
 import ollama
+import platform
 
 from langchain_ollama import ChatOllama
 from pathlib import Path
@@ -6,6 +7,8 @@ from pathlib import Path
 PASTA_HISTORICO_CHATS = Path("historico_chats")
 PASTA_HISTORICO_CHATS.mkdir(parents=True, exist_ok=True)
 MODELO_PADRAO = "huihui_ai/qwen3.5-abliterated:4b"
+
+sistema = platform.platform()
 
 def trocar_modelo(info_modelo):
     novo_modelo = escolher_modelo(info_modelo)
@@ -52,12 +55,20 @@ def carregar_modelo(novo_modelo = None):
         modelo_atual = MODELO_PADRAO
     else:
         modelo_atual = novo_modelo
+    
+    if("windows" in sistema.lower()):
+        tamanho_contexto = 32768
+    elif("android" in sistema.lower()):
+        tamanho_contexto = 4096
+    else:
+        tamanho_contexto = 4096
+    
     model = ChatOllama(
         model=modelo_atual,
         temperature=0.7,
         timeout=30,
         max_retries=6,
-        num_ctx=32768,
+        num_ctx=tamanho_contexto,
     )
     
     info_modelo = {
