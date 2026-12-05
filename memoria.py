@@ -12,7 +12,10 @@ def salvar_memoria(historico):
         elif isinstance(linha, HumanMessage):
             linhas.append(f"Você: {linha.content}")
         elif isinstance(linha, AIMessage):
-            linhas.append(f"Luna: {linha.content}")
+            if(linha.content is None or linha.content == "" or linha.tool_calls):
+                continue
+            else:
+                linhas.append(f"Luna: {linha.content}")
 
     nome_arquivo = (
         f"historico_chat_{datetime.now():%Y-%m-%d_%H-%M-%S}.txt"
