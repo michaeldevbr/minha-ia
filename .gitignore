@@ -1,3 +1,15 @@
-/lunavm/
-/historico_chats/
-/__pycache__/
+# Python
+__pycache__/
+*.py[cod]
+
+# Ambientes virtuais
+.venv/
+venv/
+assistentevm/
+
+# Configurações locais
+.env
+.env.*
+
+# Históricos
+historico_chats/

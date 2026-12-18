@@ -1,31 +1,36 @@
 import ollama
-import platform
 
 from langchain_ollama import ChatOllama
 from pathlib import Path
 
-PASTA_HISTORICO_CHATS = Path("historico_chats")
+PASTA_HISTORICO_CHATS = Path.home() / "Documents" / "minha-ia" / "historico_chats" 
 PASTA_HISTORICO_CHATS.mkdir(parents=True, exist_ok=True)
-MODELO_PADRAO = "huihui_ai/qwen3.5-abliterated:4b"
-
-sistema = platform.platform()
+MODELO_PADRAO = "llama3.2:3b"
+CONTEXTO_PADRAO = 32768
+NOME_ASSISTENTE = "Assistente Local"
 
 def trocar_modelo(info_modelo):
     novo_modelo = escolher_modelo(info_modelo)
-    if(novo_modelo == None):
+    if(novo_modelo is None or novo_modelo == info_modelo.get("nome_modelo")):
         return info_modelo
-    
-    descarregar_modelo(info_modelo)
 
-    info_modelo = carregar_modelo(novo_modelo)
+    try:
+        nova_info_modelo = carregar_modelo(novo_modelo)
+    except Exception as erro:
+        print(f"ERRO: {erro}")
+        return info_modelo
 
-    return info_modelo
+    modelo_descarregado = descarregar_modelo(info_modelo)
+    if not modelo_descarregado:
+        return info_modelo
+
+    return nova_info_modelo
 
 def escolher_modelo(info_modelo):
     try:
         MODELOS = [modelo.model for modelo in ollama.list().models]
-    except Exception:
-        print("O ollama parece não estar rodando no seu computador.")
+    except Exception as erro:
+        print(f"Não foi possível consultar os modelos. ERRO: {erro}")
         return
     if(len(MODELOS) == 0):
         print("Não há modelos baixados no computador.")
@@ -50,30 +55,18 @@ def escolher_modelo(info_modelo):
 
     return novo_modelo
 
-def carregar_modelo(novo_modelo = None):
-    if(novo_modelo is None):
-        modelo_atual = MODELO_PADRAO
-    else:
-        modelo_atual = novo_modelo
-    
-    if("windows" in sistema.lower()):
-        tamanho_contexto = 32768
-    elif("android" in sistema.lower()):
-        tamanho_contexto = 4096
-    else:
-        tamanho_contexto = 4096
+def carregar_modelo(novo_modelo: str = MODELO_PADRAO):
     
     model = ChatOllama(
-        model=modelo_atual,
+        model=novo_modelo,
         temperature=0.7,
-        timeout=30,
-        max_retries=6,
-        num_ctx=tamanho_contexto,
+        client_kwargs={"timeout": 300},
+        num_ctx=CONTEXTO_PADRAO
     )
     
     info_modelo = {
         "model": model,
-        "nome_modelo": modelo_atual
+        "nome_modelo": novo_modelo
     }
 
     return info_modelo
@@ -81,6 +74,11 @@ def carregar_modelo(novo_modelo = None):
 def descarregar_modelo(info_modelo):
     try:
         ollama.generate(model=info_modelo.get("nome_modelo"), prompt="", keep_alive=0)
-    except Exception:
-        print("O modelo não pôde ser descarregado.")
-    return
+        modelos_carregados = [modelo.model for modelo in ollama.ps().models]
+        if info_modelo.get("nome_modelo") in modelos_carregados:
+            print("O modelo anterior ainda não foi descarregado.")
+            return False
+    except Exception as erro:
+        print(f"O modelo não pôde ser descarregado. ERRO: {erro}")
+        return False
+    return True

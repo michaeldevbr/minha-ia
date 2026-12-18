@@ -1,5 +1,5 @@
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
-from config import PASTA_HISTORICO_CHATS
+from config import PASTA_HISTORICO_CHATS, NOME_ASSISTENTE
 
 from datetime import datetime
 
@@ -15,15 +15,21 @@ def salvar_memoria(historico):
             if(linha.content is None or linha.content == "" or linha.tool_calls):
                 continue
             else:
-                linhas.append(f"Luna: {linha.content}")
-
+                linhas.append(f"{NOME_ASSISTENTE}: {linha.content}")
+    if not linhas:
+        print(f"{NOME_ASSISTENTE}: Bye bye!")
+        return
     nome_arquivo = (
-        f"historico_chat_{datetime.now():%Y-%m-%d_%H-%M-%S}.txt"
+        f"historico_chat_{datetime.now():%Y-%m-%d_%H-%M-%S_%f}.txt"
     )
 
     arquivo = PASTA_HISTORICO_CHATS / nome_arquivo
-    arquivo.write_text("\n\n".join(linhas), encoding="utf-8")
+    try:
+        arquivo.write_text("\n\n".join(linhas), encoding="utf-8")
+    except OSError as erro:
+        print(f"[ERRO] {type(erro).__name__}: {erro}")
+        return
 
     print(f"Chat salvo em {arquivo}")
-    print("Luna: Bye bye!")
+    print(f"{NOME_ASSISTENTE}: Bye bye!")
     return

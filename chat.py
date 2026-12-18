@@ -2,16 +2,17 @@ from langchain_core.messages import SystemMessage, HumanMessage, ToolMessage
 
 from ferramentas import ferramentas, registro_de_ferramentas 
 from personalidade import PERSONALIDADE
-from config import carregar_modelo, trocar_modelo
+from config import carregar_modelo, trocar_modelo, NOME_ASSISTENTE
 from memoria import salvar_memoria
 
-mensagem_erro = "Houve um problema ao enviar a mensagem. Por favor, tente novamente."
-
-historico = [
-    SystemMessage(content=PERSONALIDADE),
-]
+DEBUG = False
+MENSAGEM_ERRO = "Houve um problema ao enviar a mensagem. Por favor, tente novamente."
 
 def conversa():
+    historico = [
+        SystemMessage(content=PERSONALIDADE),
+    ]
+
     info_modelo = carregar_modelo()
 
     modelo_com_ferramentas = info_modelo.get("model").bind_tools(ferramentas)
@@ -31,12 +32,14 @@ def conversa():
             if not mensagem:
                 continue
 
+            inicio_do_turno = len(historico)
             historico.append(HumanMessage(content=mensagem))
             try:
                 resposta = modelo_com_ferramentas.invoke(historico)
-            except Exception:
-                print(mensagem_erro)
-                historico.pop()
+            except Exception as erro:
+                print(f"[ERRO] {type(erro).__name__}: {erro}")
+                print(MENSAGEM_ERRO)
+                del historico[inicio_do_turno:] # Remove do histórico as mensagens de erro
                 continue
             historico.append(resposta)
 
@@ -66,7 +69,11 @@ def conversa():
                                 f"Falha na execução da ferramenta "
                                 f"'{nome_ferramenta}'. Motivo: {erro}"
                             )
-
+                    if DEBUG:
+                        print(f"\n[DEBUG] Ciclo: {quantidade_de_ciclos + 1}")
+                        print(f"[DEBUG] Ferramenta: {nome_ferramenta}")
+                        print(f"[DEBUG] Argumentos: {argumentos_ferramenta}")
+                        print(f"[DEBUG] Resultado: {resultado}\n")
                     historico.append(
                         ToolMessage(
                             content=str(resultado),
@@ -78,13 +85,15 @@ def conversa():
 
                 try:
                     resposta = modelo_com_ferramentas.invoke(historico)
-                except Exception:
-                    print(mensagem_erro)
+                except Exception as erro:
+                    print(f"[ERRO] {type(erro).__name__}: {erro}")
+                    print(MENSAGEM_ERRO)
                     erro_na_ferramenta = True
+                    del historico[inicio_do_turno:]
                     break
                 historico.append(resposta)
 
-            if(erro_na_ferramenta == False):
+            if not erro_na_ferramenta:
                 if resposta.tool_calls:
                     for chamada_pendente in resposta.tool_calls:
                         historico.append(
@@ -93,8 +102,12 @@ def conversa():
                                 tool_call_id=chamada_pendente["id"]
                             )
                         )
-                    print("Luna: Atingi o limite de chamadas de ferramentas.")
+                    print(f"{NOME_ASSISTENTE}: Atingi o limite de ciclos de ferramentas.\n")
                 else:
-                    print(f"Luna: {resposta.content}\n")
+                    if not resposta.content.strip():
+                        del historico[inicio_do_turno:]
+                        print(MENSAGEM_ERRO)
+                        continue
+                    print(f"{NOME_ASSISTENTE}: {resposta.content}\n")
     except KeyboardInterrupt:
         salvar_memoria(historico)
